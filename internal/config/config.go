@@ -28,11 +28,15 @@ type Storage struct {
 	Path   string `yaml:"path"`
 }
 
+type SubdomainsConfig struct {
+	Enabled       bool          `yaml:"enabled"`
+	Timeout       time.Duration `yaml:"timeout"`
+	Threads       int           `yaml:"threads"`
+	SourceTimeout time.Duration `yaml:"source_timeout"`
+}
+
 type Stages struct {
-	Subdomains struct {
-		Enabled bool          `yaml:"enabled"`
-		Timeout time.Duration `yaml:"timeout"`
-	} `yaml:"subdomains"`
+	Subdomains SubdomainsConfig `yaml:"subdomains"`
 
 	Resolve struct {
 		Enabled   bool     `yaml:"enabled"`
@@ -67,6 +71,8 @@ func defaultConfig() Config {
 	cfg.Storage.Driver = "sqlite"
 	cfg.Storage.Path = "./data/easm.db"
 	cfg.Stages.Subdomains.Timeout = 5 * time.Minute
+	cfg.Stages.Subdomains.Threads = 10
+	cfg.Stages.Subdomains.SourceTimeout = 30 * time.Second
 	cfg.Stages.Resolve.Resolvers = []string{"1.1.1.1", "8.8.8.8"}
 	cfg.Stages.Ports.TopPorts = 100
 	cfg.Stages.Ports.Rate = 500
@@ -113,6 +119,12 @@ func validate(cfg *Config) error {
 	}
 	if cfg.Stages.Ports.Rate <= 0 {
 		return errors.New("ports.rate must be > 0")
+	}
+	if cfg.Stages.Subdomains.Timeout < time.Minute {
+		return errors.New("subdomains.timeout must be >= 1m")
+	}
+	if cfg.Stages.Subdomains.Threads <= 0 {
+		return errors.New("subdomains.threads must be > 0")
 	}
 
 	return nil

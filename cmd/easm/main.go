@@ -8,20 +8,8 @@ import (
 
 	"github.com/TaigaSecurity/taiga-easm/internal/config"
 	"github.com/TaigaSecurity/taiga-easm/internal/pipeline"
+	"github.com/TaigaSecurity/taiga-easm/internal/stages/subdomains"
 )
-
-type fakeStage struct{}
-
-func (fakeStage) Name() string { return "fake" }
-func (fakeStage) Run(ctx context.Context, assets []pipeline.Asset) ([]pipeline.Asset, error) {
-	var out []pipeline.Asset
-	for _, a := range assets {
-		if a.Kind == pipeline.KindDomain {
-			out = append(out, pipeline.NewAsset(pipeline.KindSubdomain, "www"+a.Value, a.Key))
-		}
-	}
-	return out, nil
-}
 
 func main() {
 	cfgPath := flag.String("config", "config.yaml", "path to config file")
@@ -37,9 +25,13 @@ func main() {
 	for _, t := range cfg.Targets {
 		seeds = append(seeds, pipeline.NewAsset(pipeline.KindDomain, t.Domain, ""))
 	}
-	stages := []pipeline.Stage{
-		fakeStage{},
+
+	sub, err := subdomains.New(cfg.Stages.Subdomains, cfg.Targets)
+	if err != nil {
+		log.Fatal(err)
 	}
+
+	stages := []pipeline.Stage{sub}
 
 	assets, err := pipeline.Run(context.Background(), stages, seeds)
 	if err != nil {
