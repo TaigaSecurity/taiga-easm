@@ -35,13 +35,17 @@ type SubdomainsConfig struct {
 	SourceTimeout time.Duration `yaml:"source_timeout"`
 }
 
+type ResolveConfig struct {
+	Enabled   bool     `yaml:"enabled"`
+	Resolvers []string `yaml:"resolvers"`
+	Threads   int      `yaml:"threads"`
+	Retries   int      `yaml:"retries"`
+}
+
 type Stages struct {
 	Subdomains SubdomainsConfig `yaml:"subdomains"`
 
-	Resolve struct {
-		Enabled   bool     `yaml:"enabled"`
-		Resolvers []string `yaml:"resolvers"`
-	} `yaml:"resolve"`
+	Resolve ResolveConfig `yaml:"resolve"`
 
 	Ports struct {
 		Enabled  bool `yaml:"enabled"`
@@ -70,14 +74,21 @@ func defaultConfig() Config {
 	var cfg Config
 	cfg.Storage.Driver = "sqlite"
 	cfg.Storage.Path = "./data/easm.db"
+
 	cfg.Stages.Subdomains.Timeout = 5 * time.Minute
 	cfg.Stages.Subdomains.Threads = 10
 	cfg.Stages.Subdomains.SourceTimeout = 30 * time.Second
+
 	cfg.Stages.Resolve.Resolvers = []string{"1.1.1.1", "8.8.8.8"}
+	cfg.Stages.Resolve.Threads = 50
+	cfg.Stages.Resolve.Retries = 2
+
 	cfg.Stages.Ports.TopPorts = 100
 	cfg.Stages.Ports.Rate = 500
+
 	cfg.Stages.HTTP.Threads = 50
 	cfg.Stages.HTTP.Timeout = 10 * time.Second
+
 	cfg.Notify.OnChanges = []string{"new", "modified"}
 	return cfg
 }
@@ -114,17 +125,26 @@ func validate(cfg *Config) error {
 	if cfg.Stages.Ports.TopPorts <= 0 {
 		return errors.New("ports.top_ports must be > 0")
 	}
-	if cfg.Stages.HTTP.Threads <= 0 {
-		return errors.New("http.threads must be > 0")
-	}
 	if cfg.Stages.Ports.Rate <= 0 {
 		return errors.New("ports.rate must be > 0")
 	}
+
+	if cfg.Stages.HTTP.Threads <= 0 {
+		return errors.New("http.threads must be > 0")
+	}
+
 	if cfg.Stages.Subdomains.Timeout < time.Minute {
 		return errors.New("subdomains.timeout must be >= 1m")
 	}
 	if cfg.Stages.Subdomains.Threads <= 0 {
 		return errors.New("subdomains.threads must be > 0")
+	}
+
+	if len(cfg.Stages.Resolve.Resolvers) < 0 {
+		return errors.New("resolve.resolves must be > 0")
+	}
+	if cfg.Stages.Resolve.Threads < 0 {
+		return errors.New("resolve.threads must be > 0")
 	}
 
 	return nil
